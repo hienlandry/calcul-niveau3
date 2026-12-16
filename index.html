@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A3D91">
+<title>(HAL) Calculateur EPS</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Plan : bleu institutionnel + jaune d'action, comme les autres applis. Haut : saisie et résultat. Bas : liste qui se remplit.
+   Type : Space Grotesk pour titres et notes, Inter pour le reste. */
+:root{
+  --bg:#EEF2FA; --surface:#FFFFFF; --line:#D3DCEE; --fg:#14213D; --muted:#4A5878;
+  --blue:#0A3D91; --blue-fg:#FFFFFF; --yellow:#FFC929; --yellow-fg:#14213D;
+  --soft:#E3EBFA; --danger:#B3261E; --ok:#0A3D91; --scrim:rgba(10,20,45,.55);
+  --f-head:'Space Grotesk','Inter',system-ui,sans-serif; --f-body:'Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0D1526; --surface:#16213A; --line:#2B3A5E; --fg:#EAF0FF; --muted:#A9B6D6;
+  --blue:#2F66C9; --blue-fg:#FFFFFF; --yellow:#FFC929; --yellow-fg:#14213D;
+  --soft:#1E2C4D; --danger:#FF8A80; --ok:#9DBBFF; --scrim:rgba(0,0,0,.65); color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0D1526; --surface:#16213A; --line:#2B3A5E; --fg:#EAF0FF; --muted:#A9B6D6;
+  --blue:#2F66C9; --blue-fg:#FFFFFF; --yellow:#FFC929; --yellow-fg:#14213D;
+  --soft:#1E2C4D; --danger:#FF8A80; --ok:#9DBBFF; --scrim:rgba(0,0,0,.65); color-scheme:dark;}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.4;margin:0;
+  padding-block:0 3rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:1rem}
+header{background:var(--blue);color:var(--blue-fg);margin-left:calc(-1*max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1*max(16px,env(safe-area-inset-right,0px)));
+  margin-top:calc(-1*env(safe-area-inset-top,0px));margin-bottom:1rem;
+  padding:calc(env(safe-area-inset-top,0px) + 1.1rem) max(16px,env(safe-area-inset-right,0px)) 1.1rem max(16px,env(safe-area-inset-left,0px))}
+header .in{max-width:720px;margin:0 auto}
+header h1{font-family:var(--f-head);font-size:1.5rem;line-height:1.15;margin:0;text-wrap:balance}
+header p{margin:.25rem 0 0;color:#D6E3FF;font-size:.95rem}
+h2{font-family:var(--f-head);font-size:1.05rem;margin:0 0 .7rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:1rem}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem}
+label.f,.f{display:flex;flex-direction:column;gap:.3rem;font-size:.78rem;font-weight:600;color:var(--muted);letter-spacing:.03em;text-transform:uppercase;min-width:0}
+input,select{font:inherit;color:var(--fg);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:.65rem .7rem;min-height:48px;width:100%;min-width:0}
+input.big{font-size:1.25rem;font-weight:600}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--yellow);outline-offset:1px}
+button{font:inherit;cursor:pointer;border-radius:10px;min-height:48px;padding:.55rem .9rem;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);font-weight:600}
+button.primary{background:var(--yellow);color:var(--yellow-fg);border-color:var(--yellow)}
+button.blue{background:var(--blue);color:var(--blue-fg);border-color:var(--blue)}
+button.warn{color:var(--danger);border-color:var(--danger)}
+button[disabled]{opacity:.5;cursor:not-allowed}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:var(--bg);color:var(--muted);min-height:48px}
+.seg button[aria-pressed="true"]{background:var(--blue);color:var(--blue-fg)}
+.entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem;align-items:end;margin-top:.75rem}
+.results{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:.9rem}
+.out{background:var(--soft);border-radius:12px;padding:.6rem;min-height:84px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.15rem}
+.out span{font-size:.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;text-align:center}
+.out b{font-family:var(--f-head);font-size:2.4rem;line-height:1;color:var(--ok);font-variant-numeric:tabular-nums}
+.status{font-size:.9rem;color:var(--muted);margin:.6rem 0 0;min-height:1.3em}
+.status.good{color:var(--ok);font-weight:600}.status.bad{color:var(--danger);font-weight:600}
+.listhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.4rem}
+.count{font-size:.9rem;color:var(--muted)}
+#list{display:flex;flex-direction:column;gap:.55rem;margin-top:.8rem}
+.row{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:.6rem .65rem;display:grid;grid-template-columns:2rem minmax(0,1fr) auto;gap:.4rem .5rem;align-items:center}
+.num{font-family:var(--f-head);font-weight:700;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.row input.name{min-height:42px;padding:.4rem .6rem;font-weight:600}
+.del{min-width:44px;min-height:44px;padding:.2rem;color:var(--danger);font-size:1.3rem;line-height:1}
+.meta{grid-column:2 / -1;display:flex;flex-wrap:wrap;gap:.35rem .6rem;align-items:center;font-size:.9rem;color:var(--muted)}
+.meta .perf{font-weight:600;color:var(--fg)}
+.pill{background:var(--soft);color:var(--ok);font-family:var(--f-head);font-weight:700;border-radius:999px;padding:.1rem .6rem;font-variant-numeric:tabular-nums}
+.empty{text-align:center;color:var(--muted);padding:1.2rem .5rem;border:1.5px dashed var(--line);border-radius:12px}
+.foot{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1rem}
+.foot button{flex:1 1 200px}
+.note{font-size:.82rem;color:var(--muted);line-height:1.5}
+.hint{font-size:.85rem;color:var(--muted);margin:.5rem 0 0}
+.scrim{position:fixed;inset:0;background:var(--scrim);display:flex;align-items:flex-end;justify-content:center;z-index:30;padding:1rem max(16px,env(safe-area-inset-left,0px)) calc(1rem + env(safe-area-inset-bottom,0px))}
+.scrim[hidden]{display:none}
+.sheet{background:var(--surface);border-radius:16px;padding:1.2rem;width:100%;max-width:440px;display:flex;flex-direction:column;gap:.7rem}
+.sheet h3{font-family:var(--f-head);font-size:1.15rem;margin:0}
+.sheet p{margin:0;color:var(--muted);font-size:.92rem}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(1rem + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:.6rem 1rem;border-radius:999px;font-weight:600;font-size:.9rem;z-index:40;max-width:calc(100% - 32px);text-align:center}
+.toast[hidden]{display:none}
+@media (prefers-reduced-motion:no-preference){button{transition:background .15s,border-color .15s}}
+
+.gate{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:1rem max(16px,env(safe-area-inset-left,0px));overflow:auto}
+.gate[hidden]{display:none}
+.gcard{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:1.4rem;width:100%;max-width:440px;display:flex;flex-direction:column;gap:.8rem}
+.gcard h2{font-family:var(--f-head);font-size:1.35rem;margin:0}
+.gcard p{margin:0;color:var(--muted)}
+.gcard .gerr{color:var(--danger);font-weight:600;min-height:1.2em}
+.gcard input{font-size:1.2rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;text-align:center}
+.gcard .gcontact{font-size:.9rem;text-align:center;border-top:1px solid var(--line);padding-top:.8rem}
+.trial{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:.55rem .8rem;display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;justify-content:space-between;font-size:.92rem}
+.trial[hidden]{display:none}
+.trial b{font-family:var(--f-head);font-variant-numeric:tabular-nums}
+.trial button{min-height:38px;padding:.2rem .8rem;font-size:.9rem}
+</style>
+</head>
+<body>
+
+
+<header><div class="in">
+  <h1>(HAL) Calculateur EPS</h1>
+  <p>Niveaux I, II et III · Saisissez, validez : la note sort et la liste se remplit en bas.</p>
+</div></header>
+
+<main class="wrap">
+  <div class="trial" id="trial" hidden><span>Essai gratuit : il reste <b id="trialtime"></b></span><button type="button" id="opengate">J'ai un code</button></div>
+  <section class="card" aria-labelledby="h-saisie">
+    <h2 id="h-saisie">Saisie</h2>
+    <div class="ctl">
+      <div class="f" id="sexgrp">Sexe
+        <div class="seg" role="group" aria-label="Sexe">
+          <button type="button" data-s="F" aria-pressed="true">Fille (F)</button>
+          <button type="button" data-s="M" aria-pressed="false">Garçon (M)</button>
+        </div>
+      </div>
+      <label class="f" for="niveau">Niveau
+        <select id="niveau">
+          <option value="1">Niveau I</option>
+          <option value="2">Niveau II</option>
+          <option value="3">Niveau III</option>
+        </select>
+      </label>
+      <label class="f" for="classe">Classe
+        <select id="classe"></select>
+      </label>
+      <label class="f" for="epreuve">Épreuve
+        <select id="epreuve"></select>
+      </label>
+    </div>
+    <form class="entry" id="form" autocomplete="off">
+      <label class="f" for="perf"><span id="perflabel">Meilleure perf. (m)</span>
+        <input class="big" id="perf" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off">
+      </label>
+      <button class="primary" id="validate" type="submit">Valider</button>
+    </form>
+    <p class="hint" id="epinfo"></p>
+    <div class="results" aria-live="polite">
+      <div class="out"><span>Moyenne</span><b id="o-n">–</b></div>
+      <div class="out"><span>Moyenne pondérée</span><b id="o-w">–</b></div>
+    </div>
+    <p class="status" id="status"></p>
+  </section>
+
+  <section class="card" aria-labelledby="h-liste">
+    <div class="listhead">
+      <h2 id="h-liste" style="margin:0">Liste</h2>
+      <span class="count" id="count"></span>
+    </div>
+    <label class="f" for="label" style="margin-top:.7rem">Nom de la liste (classe)
+      <input id="label" type="text" placeholder="ex. 1ère A" autocomplete="off">
+    </label>
+    <div id="list" aria-label="Élèves ajoutés"></div>
+    <div class="foot">
+      <button class="primary" id="finish" type="button">Valider la liste</button>
+      <button class="warn" id="clearall" type="button">Tout effacer</button>
+    </div>
+  </section>
+
+  <p class="note">Barèmes des Niveaux I, II et III. En dessous du minimum du barème, la note est 1. La moyenne pondérée est la moyenne multipliée par 2. Les noms sont fictifs (A, B, C…) et vous pouvez les modifier dans la liste. La liste reste sur cet appareil.</p>
+</main>
+
+<div class="scrim" id="scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dlgtitle">
+    <h3 id="dlgtitle">Enregistrer la liste en :</h3>
+    <p id="dlginfo"></p>
+    <button class="blue" id="doWord" type="button">Word (.docx)</button>
+    <button class="blue" id="doPdf" type="button">PDF</button>
+    <button id="dlgcancel" type="button">Annuler</button>
+  </div>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+/*LOGIC*/
+var ROM = { '1': 'I', '2': 'II', '3': 'III' };
+function mm() { return [].slice.call(arguments).map(function (s) { var p = s.split("'"); return +p[0] * 60 + +p[1]; }); }
+function lab(e, s) { return typeof e.label === 'function' ? e.label(s) : e.label; }
+function inf(e, s) { return typeof e.info === 'function' ? e.info(s) : e.info; }
+function secInfo(n) { return n + ' : temps en secondes, par exemple 8,2 ou 8"2.'; }
+function minInfo(n) { return n + " : temps en minutes et secondes, par exemple 3'15 ou 3:15."; }
+var TS = { kind: 'time', short: 'Meilleur temps (s)', ph: '8,2' };
+var DS = { kind: 'dist', short: 'Meilleure perf. (m)' };
+function T(label, ph) { return { label: label, kind: 'time', short: 'Meilleur temps (s)', ph: ph, info: secInfo(label) }; }
+function D(label, ph, info) { return { label: label, kind: 'dist', short: 'Meilleure perf. (m)', ph: ph, info: info || (label + ' : distance en mètres.') }; }
+function merge(a, b) { for (var k in b) a[k] = b[k]; return a; }
+var C1 = [{ id: '5e', label: '5e', first: 0, last: 19, top: 20 }, { id: '6e', label: '6e', first: 1, last: 20, top: 21 }];
+var C2 = [{ id: '3e', label: '3e', first: 0, last: 19, top: 20 }, { id: '4e', label: '4e', first: 1, last: 20, top: 21 }];
+var C3 = [{ id: '2nd', label: '2nd', first: 2, last: 21, top: 22 }, { id: '1ere', label: '1ère', first: 1, last: 20, top: 21 }, { id: 'Tle', label: 'Tle', first: 0, last: 19, top: 20 }];
+var NIV = {
+  '1': { name: 'Niveau I', classes: C1, dflt: '5e', epDefault: 'longueur', order: ['longueur', 'tsaut', 'hauteur', '60', '40', 'quint'], ep: {
+    'longueur': merge(D('Longueur', '4,50'), {
+      M: [5.05,4.95,4.80,4.70,4.60,4.45,4.40,4.15,4.05,3.85,3.70,3.55,3.35,3.20,3.05,2.85,2.70,2.60,2.50,2.45,2.40],
+      F: [4.10,4.00,3.80,3.70,3.60,3.50,3.30,3.20,3.00,2.85,2.70,2.55,2.45,2.30,2.20,2.00,1.95,1.80,1.70,1.60,1.50] }),
+    'tsaut': merge(D('Triple saut', '9,50'), {
+      M: [10.00,9.90,9.80,9.60,9.40,9.20,9.00,8.80,8.70,8.60,8.50,8.40,8.35,8.30,8.25,8.20,8.15,8.10,8.05,7.80,7.40],
+      F: [8.50,8.30,8.00,7.70,7.40,7.10,6.90,6.70,6.60,6.50,6.45,6.40,6.35,6.30,6.25,6.20,6.15,6.10,6.05,6.00,5.95] }),
+    'hauteur': merge(D('Hauteur', '1,30', 'Hauteur : barre franchie, en mètres.'), {
+      M: [1.52,1.49,1.46,1.42,1.38,1.33,1.29,1.24,1.20,1.15,1.09,1.04,0.99,0.93,0.87,0.85,0.83,0.80,0.75,0.70,0.65],
+      F: [1.33,1.29,1.26,1.22,1.18,1.14,1.10,1.07,1.03,1.00,0.96,0.92,0.89,0.85,0.83,0.81,0.78,0.76,0.72,0.70,0.69] }),
+    '60': merge(T('60 m', '8,2'), {
+      M: [7.9,8.1,8.2,8.4,8.6,8.8,9.0,9.2,9.4,9.6,9.8,10.0,10.2,10.4,10.6,10.8,11.0,11.2,11.4,11.6,11.8],
+      F: [8.2,8.4,8.6,8.8,9.0,9.2,9.4,9.6,9.8,10.0,10.2,10.4,10.6,10.8,11.0,11.2,11.4,11.6,11.8,12.0,12.2] }),
+    '40': merge(T('40 m', '6,3'), {
+      M: [5.9,6.0,6.1,6.2,6.3,6.4,6.5,6.6,6.7,6.8,6.9,7.0,7.1,7.2,7.3,7.4,7.5,7.6,7.7,7.8,7.9],
+      F: [6.1,6.2,6.3,6.4,6.5,6.6,6.7,6.8,6.9,7.0,7.1,7.2,7.3,7.4,7.5,7.6,7.7,7.8,7.9,8.0,8.1] }),
+    'quint': merge(D('Quintuple saut', '10,50'), {
+      M: [12.80,12.50,12.20,11.90,11.60,11.30,11.00,10.70,10.40,10.10,9.60,9.50,9.20,8.90,8.80,8.30,8.00,7.70,7.50,7.30,7.00],
+      F: [12.20,11.90,11.60,11.30,11.00,10.70,10.40,10.10,9.80,9.50,9.20,8.90,8.60,8.30,8.00,7.70,7.50,7.20,7.00,6.30,5.50] })
+  } },
+  '2': { name: 'Niveau II', classes: C2, dflt: '3e', epDefault: 'poids', order: ['80', 'course', 'longueur', 'tsaut', 'poids', 'hauteur'], ep: {
+    '80': merge(T('80 m', '11,5'), {
+      M: [10.2,10.3,10.5,10.7,10.9,11.2,11.5,11.8,12.0,12.2,12.3,12.5,12.7,12.9,13.1,13.3,13.4,13.5,13.6,13.7,13.8],
+      F: [11.9,12.1,12.3,12.5,12.7,12.9,13.1,13.4,13.7,14.0,14.3,14.6,14.9,15.3,15.6,15.9,16.2,16.5,16.8,17.1,17.4] }),
+    'course': { label: function (s) { return s === 'F' ? '800 m' : '1000 m'; }, kind: 'min', short: "Meilleur temps (min'sec)", ph: "3'15",
+      info: function (s) { return minInfo(s === 'F' ? '800 m (filles)' : '1000 m (garçons)'); },
+      M: mm("3'15","3'20","3'25","3'30","3'35","3'40","3'42","3'44","3'46","3'48","3'50","3'52","3'54","3'58","4'03","4'08","4'12","4'17","4'22","4'27","4'32"),
+      F: mm("2'53","2'55","2'57","3'00","3'05","3'10","3'15","3'20","3'25","3'30","3'40","3'50","3'54","3'55","3'56","3'57","3'58","3'59","4'00","4'01","4'02") },
+    'longueur': merge(D('Longueur', '3,50'), {
+      M: [4.95,4.90,4.80,4.60,4.40,4.20,4.10,4.00,3.85,3.70,3.60,3.50,3.45,3.40,3.35,3.30,3.20,3.10,3.00,2.90,2.80],
+      F: [4.15,4.00,3.95,3.85,3.70,3.55,3.40,3.20,3.10,3.00,2.65,2.60,2.55,2.50,2.40,2.30,2.20,2.10,2.00,1.95,1.90] }),
+    'tsaut': merge(D('Triple saut', '8,50'), {
+      M: [10.80,10.40,10.00,9.80,9.60,9.40,9.20,9.00,8.80,8.70,8.60,8.50,8.40,8.35,8.30,8.25,8.20,8.15,8.10,8.05,7.80],
+      F: [8.70,8.50,8.30,8.00,7.70,7.40,7.10,6.90,6.70,6.60,6.50,6.45,6.40,6.35,6.30,6.25,6.20,6.15,6.10,6.05,6.00] }),
+    'poids': merge(D('Lancer de poids', '6,00'), {
+      label: function (s) { return 'Lancer de poids (' + (s === 'F' ? '3' : '4') + ' kg)'; },
+      info: function (s) { return 'Lancer de poids : ' + (s === 'F' ? '3 kg pour les filles' : '4 kg pour les garçons') + '. Distance en mètres.'; },
+      M: [10.00,9.60,9.20,8.80,8.40,8.00,7.70,7.30,7.00,6.70,6.40,6.10,5.80,5.50,5.20,4.90,4.80,4.60,4.40,4.20,4.00],
+      F: [8.10,7.80,7.40,7.00,6.60,6.40,6.00,5.70,5.50,5.30,5.10,4.90,4.80,4.70,4.50,4.30,4.00,3.85,3.50,3.45,3.40] }),
+    'hauteur': merge(D('Hauteur', '1,10', 'Hauteur : barre franchie, en mètres.'), {
+      M: [1.55,1.50,1.45,1.40,1.35,1.30,1.25,1.20,1.15,1.10,1.05,1.00,0.95,0.90,0.85,0.80,0.75,0.70,0.65,0.60,0.55],
+      F: [1.42,1.39,1.36,1.33,1.30,1.25,1.20,1.15,1.10,1.05,1.00,0.98,0.95,0.93,0.90,0.87,0.85,0.82,0.80,0.70,0.60] })
+  } },
+  '3': { name: 'Niveau III', classes: C3, dflt: '1ere', epDefault: 'poids', order: ['100', '1000', 'longueur', 'triple', 'poids', 'hauteur'], ep: {
+    '100': merge(T('100 m', '12,4'), {
+      M: [12.2,12.4,12.6,12.8,13.0,13.2,13.4,13.6,13.8,14.0,14.2,14.4,14.6,14.8,15.0,15.2,15.4,15.6,15.8,16.0,16.2,16.4],
+      F: [14.3,14.6,14.9,15.1,15.4,15.6,15.9,16.1,16.4,16.7,16.9,17.0,17.2,17.4,17.6,17.8,18.0,18.3,18.6,18.9,19.1,19.3] }),
+    '1000': { label: '1000 m', kind: 'min', short: "Meilleur temps (min'sec)", ph: "5'10", info: minInfo('1000 m'),
+      M: [305,310,315,320,325,330,335,340,345,350,355,360,365,370,375,380,385,390,395,400,405,410],
+      F: [235,240,245,250,255,260,265,270,275,280,285,290,295,300,305,310,315,320,325,330,335,340] },
+    'longueur': merge(D('Longueur', '4,50'), {
+      M: [5.15,5.00,4.90,4.80,4.70,4.60,4.50,4.40,4.30,4.20,4.10,4.00,3.90,3.80,3.70,3.60,3.50,3.40,3.30,3.20,3.10,3.00],
+      F: [4.30,4.15,4.00,3.85,3.70,3.55,3.45,3.30,3.15,3.10,3.05,3.00,2.95,2.90,2.85,2.80,2.75,2.70,2.65,2.60,2.40,2.20] }),
+    'triple': merge(D('Triple saut', '9,50'), {
+      M: [11.30,11.10,10.80,10.50,10.30,10.00,9.70,9.50,9.30,9.10,9.00,8.90,8.80,8.70,8.50,8.30,8.10,7.90,7.70,7.50,7.30,7.00],
+      F: [9.00,8.80,8.60,8.40,8.20,8.00,7.80,7.60,7.40,7.20,7.00,6.80,6.60,6.55,6.50,6.45,6.40,6.35,6.30,6.25,6.20,6.15] }),
+    'poids': merge(D('Lancer de poids', '0,00', 'Lancer de poids : 5 kg pour les garçons, 4 kg pour les filles. Distance en mètres.'), {
+      M: [10.70,10.30,9.90,9.50,9.10,8.70,8.40,8.10,7.80,7.50,7.30,7.10,6.90,6.70,6.50,6.20,5.90,5.60,5.30,5.00,4.70,4.40],
+      F: [7.60,7.30,7.00,6.70,6.40,6.10,5.85,5.60,5.45,5.25,5.10,4.90,4.70,4.60,4.50,4.40,4.30,4.20,4.00,3.80,3.60,3.40] }),
+    'hauteur': merge(D('Hauteur', '1,30', 'Hauteur : barre franchie, en mètres.'), {
+      M: [1.65,1.60,1.55,1.50,1.45,1.40,1.35,1.30,1.25,1.20,1.15,1.10,1.05,1.00,0.95,0.92,0.90,0.87,0.85,0.82,0.80,0.77],
+      F: [1.45,1.40,1.36,1.33,1.30,1.27,1.24,1.21,1.18,1.15,1.10,1.05,1.00,0.95,0.90,0.87,0.85,0.82,0.80,0.77,0.75,0.72] })
+  } }
+};
+function nv(v) { return NIV[v] || NIV['3']; }
+function clsOf(v, c) { var L = nv(v).classes; for (var i = 0; i < L.length; i++) if (L[i].id === c) return L[i]; return null; }
+function epOf(v, e) { return nv(v).ep[e] || null; }
+function parsePerf(txt, kind) {
+  var raw = String(txt == null ? '' : txt).trim();
+  if (raw === '') return { empty: true };
+  if (kind === 'min') {
+    var m = raw.match(/^(\d{1,2})\s*(?:'|’|′|:|\.|,|mn|min|m)\s*(\d{1,2})\s*(?:"|”|″|''|s)?$/i);
+    if (!m || +m[2] > 59) return { bad: true };
+    return { v: +m[1] * 60 + +m[2] };
+  }
+  var s = raw.replace(/["”″’′']{1,2}/g, '.').replace(',', '.').replace(/\.$/, '');
+  if (!/^\d+(\.\d+)?$/.test(s)) return { bad: true };
+  return { v: parseFloat(s) };
+}
+function noteFor(niv, sexe, classe, ep, perf) {
+  var e = epOf(niv, ep), c = clsOf(niv, classe), best = 1;
+  if (!e || !c) return 1;
+  var th = e[sexe === 'F' ? 'F' : 'M'], isTime = e.kind !== 'dist';
+  for (var i = c.first; i <= c.last; i++) {
+    var hit = isTime ? (perf - 1e-9 <= th[i]) : (perf + 1e-9 >= th[i]);
+    if (hit) best = Math.max(best, c.top - i);
+  }
+  return best;
+}
+// Noms fictifs : A à Z, puis A2 à Z2, A3 à Z3…
+function fakeName(i) { var l = String.fromCharCode(65 + i % 26), r = Math.floor(i / 26); return r === 0 ? l : l + (r + 1); }
+function epLabel(x) { if (x.l) return x.l; var d = epOf(x.v || '3', x.e); return d ? lab(d, x.s) : String(x.e); }
+function clsLabel(v, c) { var k = clsOf(v || '3', c); return k ? k.label : c; }
+function nivText(list) {
+  var seen = {}, out = [];
+  list.forEach(function (x) { var v = x.v || '3'; if (!seen[v]) { seen[v] = 1; out.push(v); } });
+  out.sort();
+  return out.length ? (out.length > 1 ? 'Niveaux ' : 'Niveau ') + out.map(function (v) { return ROM[v]; }).join(', ') : '';
+}
+/*END LOGIC*/
+
+/*EXPORT*/
+function crcTable() {
+  var t = [], c, n, k;
+  for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; }
+  return t;
+}
+var CRC = crcTable();
+function crc32(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function le(n, bytes) { var a = []; for (var i = 0; i < bytes; i++) a.push((n >>> (8 * i)) & 255); return a; }
+function makeZip(files) {
+  var enc = new TextEncoder(), out = [], central = [], offset = 0;
+  files.forEach(function (f) {
+    var name = enc.encode(f.name), data = f.data, crc = crc32(data);
+    var local = [].concat(le(0x04034b50, 4), le(20, 2), le(0x0800, 2), le(0, 2), le(0, 2), le(0x5821, 2), le(crc, 4), le(data.length, 4), le(data.length, 4), le(name.length, 2), le(0, 2));
+    out.push(Uint8Array.from(local), name, data);
+    central.push(Uint8Array.from([].concat(le(0x02014b50, 4), le(20, 2), le(20, 2), le(0x0800, 2), le(0, 2), le(0, 2), le(0x5821, 2), le(crc, 4), le(data.length, 4), le(data.length, 4), le(name.length, 2), le(0, 2), le(0, 2), le(0, 2), le(0, 2), le(0, 4), le(offset, 4))), name);
+    offset += local.length + name.length + data.length;
+  });
+  var cdSize = 0; central.forEach(function (p) { cdSize += p.length; });
+  var end = Uint8Array.from([].concat(le(0x06054b50, 4), le(0, 2), le(0, 2), le(files.length, 2), le(files.length, 2), le(cdSize, 4), le(offset, 4), le(0, 2)));
+  var parts = out.concat(central, [end]), total = 0; parts.forEach(function (p) { total += p.length; });
+  var res = new Uint8Array(total), pos = 0; parts.forEach(function (p) { res.set(p, pos); pos += p.length; });
+  return res;
+}
+function xesc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+var HEAD = ['N°', 'Nom et prénom(s)', 'Sexe', 'Épreuve', 'Performance', 'Moyenne', 'Moyenne pondérée'];
+function exportRows(list) {
+  return list.map(function (e, i) { return [String(i + 1), e.name, e.s, epLabel(e), e.p, String(e.n), String(e.w)]; });
+}
+function docxBytes(list, label) {
+  var W = [560, 2000, 700, 2100, 1300, 1200, 1778];
+  function para(text, o) {
+    o = o || {};
+    return '<w:p><w:pPr><w:spacing w:before="0" w:after="' + (o.after == null ? 60 : o.after) + '"/><w:jc w:val="' + (o.center ? 'center' : 'left') + '"/></w:pPr>' +
+      '<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>' + (o.bold ? '<w:b/>' : '') + '<w:sz w:val="' + (o.size || 22) + '"/></w:rPr><w:t xml:space="preserve">' + xesc(text) + '</w:t></w:r></w:p>';
+  }
+  function cell(text, i, head) {
+    return '<w:tc><w:tcPr><w:tcW w:w="' + W[i] + '" w:type="dxa"/>' + (head ? '<w:shd w:val="clear" w:color="auto" w:fill="D9E2F3"/>' : '') + '<w:vAlign w:val="center"/></w:tcPr>' +
+      para(text, { center: i !== 1, bold: head, size: 20, after: 0 }) + '</w:tc>';
+  }
+  var rows = '<w:tr><w:trPr><w:tblHeader/></w:trPr>' + HEAD.map(function (h, i) { return cell(h, i, true); }).join('') + '</w:tr>';
+  exportRows(list).forEach(function (r) { rows += '<w:tr><w:trPr><w:cantSplit/></w:trPr>' + r.map(function (t, i) { return cell(t, i, false); }).join('') + '</w:tr>'; });
+  var b = '<w:top w:val="single" w:sz="4" w:space="0" w:color="808080"/><w:left w:val="single" w:sz="4" w:space="0" w:color="808080"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="808080"/><w:right w:val="single" w:sz="4" w:space="0" w:color="808080"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="808080"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="808080"/>';
+  var tbl = '<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblBorders>' + b + '</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="50" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="50" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>' +
+    W.map(function (w) { return '<w:gridCol w:w="' + w + '"/>'; }).join('') + '</w:tblGrid>' + rows + '</w:tbl>';
+  var sub = [label ? 'Classe : ' + label : '', nivText(list)].filter(Boolean).join(' · ');
+  var body = para("LISTE DES NOTES D'EPS", { bold: true, center: true, size: 28, after: 120 }) +
+    (sub ? para(sub, { bold: true, after: 160 }) : '') + tbl +
+    '<w:p/><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>';
+  var enc = new TextEncoder();
+  var doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + body + '</w:body></w:document>';
+  var types = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+  var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+  return makeZip([
+    { name: '[Content_Types].xml', data: enc.encode(types) },
+    { name: '_rels/.rels', data: enc.encode(rels) },
+    { name: 'word/document.xml', data: enc.encode(doc) }
+  ]);
+}
+function pesc(s) {
+  var o = '';
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i);
+    if (c === 40) o += '\\('; else if (c === 41) o += '\\)'; else if (c === 92) o += '\\\\';
+    else if (c >= 32 && c <= 126) o += s.charAt(i);
+    else if (c < 256) o += '\\' + ('00' + c.toString(8)).slice(-3);
+    else if (c === 0x2019 || c === 0x2032) o += "'";
+    else if (c === 0x201D || c === 0x2033) o += '"';
+    else if (c === 0xB7) o += '\\267';
+    else o += '?';
+  }
+  return o;
+}
+function pdfBytes(list, label) {
+  var PW = 595, PH = 842, M = 40, RH = 22, COLS = [28, 100, 34, 118, 80, 63, 92];
+  var rows = exportRows(list), pages = [], first = true, idx = 0;
+  function cut(t, w) { var max = Math.floor(w / 5.3); return t.length > max ? t.slice(0, max - 1) + '.' : t; }
+  function rowOps(y, cells, head) {
+    var ops = '', x = M;
+    if (head) ops += '0.85 0.89 0.95 rg ' + M + ' ' + (y - RH) + ' ' + (COLS.reduce(function (a, b) { return a + b; }, 0)) + ' ' + RH + ' re f 0 g\n';
+    cells.forEach(function (t, i) {
+      ops += '0.5 w 0.5 G ' + x + ' ' + (y - RH) + ' ' + COLS[i] + ' ' + RH + ' re S\n';
+      var txt = cut(t, COLS[i] + (head ? 8 : 0)), tw = txt.length * (head ? 5.4 : 5.0), tx = i === 1 ? x + 5 : x + Math.max(3, (COLS[i] - tw) / 2);
+      ops += 'BT /' + (head ? 'F2' : 'F1') + (head ? ' 9 Tf ' : ' 10 Tf ') + tx.toFixed(1) + ' ' + (y - RH + 7) + ' Td (' + pesc(txt) + ') Tj ET\n';
+      x += COLS[i];
+    });
+    return ops;
+  }
+  while (first || idx < rows.length) {
+    var ops = '', y = PH - M;
+    if (first) {
+      var title = "LISTE DES NOTES D'EPS", sub = [label ? 'Classe : ' + label : '', nivText(list)].filter(Boolean).join(' · ');
+      ops += 'BT /F2 15 Tf ' + ((PW - title.length * 8.2) / 2).toFixed(1) + ' ' + (y - 12) + ' Td (' + pesc(title) + ') Tj ET\n';
+      y -= 34;
+      if (sub) { ops += 'BT /F2 11 Tf ' + M + ' ' + (y - 10) + ' Td (' + pesc(sub) + ') Tj ET\n'; y -= 26; }
+      first = false;
+    }
+    ops += rowOps(y, HEAD, true); y -= RH;
+    while (idx < rows.length && y - RH >= M) { ops += rowOps(y, rows[idx], false); y -= RH; idx++; }
+    pages.push(ops);
+    if (idx >= rows.length) break;
+  }
+  var objs = [], n = 0;
+  function add(s) { objs.push(s); return ++n; }
+  add('<< /Type /Catalog /Pages 2 0 R >>');
+  add('PAGES');
+  add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  var kids = [];
+  pages.forEach(function (ops) {
+    var cid = n + 2;
+    kids.push(add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + cid + ' 0 R >>'));
+    add('<< /Length ' + ops.length + ' >>\nstream\n' + ops + 'endstream');
+  });
+  objs[1] = '<< /Type /Pages /Kids [' + kids.map(function (k) { return k + ' 0 R'; }).join(' ') + '] /Count ' + kids.length + ' >>';
+  var out = '%PDF-1.4\n', offs = [];
+  objs.forEach(function (o, i) { offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+  var xr = out.length;
+  out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n';
+  offs.forEach(function (o) { out += ('0000000000' + o).slice(-10) + ' 00000 n \n'; });
+  out += 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xr + '\n%%EOF';
+  var b = new Uint8Array(out.length);
+  for (var i = 0; i < out.length; i++) b[i] = out.charCodeAt(i) & 255;
+  return b;
+}
+/*END EXPORT*/
+
+var KEY = 'calculateur-eps-niveau3-v1';
+var state = { sexe: 'F', niveau: '3', classe: '1ere', epreuve: 'poids', label: '', list: [] };
+var lastAdded = false;
+var $ = function (id) { return document.getElementById(id); };
+
+function load() {
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) {
+      var s = JSON.parse(raw);
+      if (s && Array.isArray(s.list)) {
+        s.list = s.list.filter(function (e) { return e && epOf(e.v || '3', e.e); });
+        s.list.forEach(function (e) { if (!e.v) e.v = '3'; });
+        if (!NIV[s.niveau]) s.niveau = '3';
+        if (!clsOf(s.niveau, s.classe)) s.classe = NIV[s.niveau].dflt;
+        if (!epOf(s.niveau, s.epreuve)) s.epreuve = NIV[s.niveau].epDefault;
+        state = s;
+      }
+    }
+  } catch (e) {}
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+var toastTimer;
+function toast(msg, ms) {
+  var t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, ms || 2400);
+}
+
+function setSex(s) {
+  state.sexe = s;
+  document.querySelectorAll('#sexgrp button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.s === s ? 'true' : 'false'); });
+}
+function curEp() { return epOf(state.niveau, state.epreuve); }
+function fillClasses() {
+  var N = nv(state.niveau), sel = $('classe'); sel.innerHTML = '';
+  N.classes.forEach(function (c) { var o = document.createElement('option'); o.value = c.id; o.textContent = c.label; sel.appendChild(o); });
+  if (!clsOf(state.niveau, state.classe)) state.classe = N.dflt;
+  sel.value = state.classe;
+}
+function fillEpreuves() {
+  var N = nv(state.niveau), sel = $('epreuve'); sel.innerHTML = '';
+  N.order.forEach(function (id) { var o = document.createElement('option'); o.value = id; o.textContent = lab(N.ep[id], state.sexe); sel.appendChild(o); });
+  if (!N.ep[state.epreuve]) state.epreuve = N.epDefault;
+  sel.value = state.epreuve;
+}
+function applyEpreuve() {
+  var e = curEp();
+  $('perflabel').textContent = e.short;
+  $('perf').placeholder = e.ph;
+  $('perf').inputMode = e.kind === 'min' ? 'text' : 'decimal';
+  $('epinfo').textContent = inf(e, state.sexe);
+}
+function current() {
+  var e = curEp(), p = parsePerf($('perf').value, e.kind);
+  if (p.empty) return { st: 'empty' };
+  if (p.bad) return { st: 'bad' };
+  var n = noteFor(state.niveau, state.sexe, state.classe, state.epreuve, p.v);
+  return { st: 'ok', n: n, w: n * 2 };
+}
+function showCurrent() {
+  var c = current(), st = $('status');
+  $('o-n').textContent = c.st === 'ok' ? c.n : '–';
+  $('o-w').textContent = c.st === 'ok' ? c.w : '–';
+  st.className = 'status';
+  if (c.st === 'bad') { st.textContent = curEp().kind === 'min' ? "Écrivez le temps comme 5'10 ou 5:10." : 'Écrivez un nombre, par exemple 7,5.'; st.classList.add('bad'); }
+  else st.textContent = c.st === 'ok' ? 'Touchez Valider pour ajouter à la liste.' : '';
+}
+
+function renderList() {
+  var host = $('list'); host.innerHTML = '';
+  var n = state.list.length;
+  $('count').textContent = n ? n + ' élève' + (n > 1 ? 's' : '') : '';
+  $('finish').disabled = !n; $('clearall').disabled = !n;
+  if (!n) {
+    var d = document.createElement('div'); d.className = 'empty';
+    d.textContent = 'La liste est vide. Chaque performance validée en haut s\'ajoute ici.';
+    host.appendChild(d); return;
+  }
+  state.list.forEach(function (e, i) {
+    var el = document.createElement('div'); el.className = 'row'; el.dataset.i = i;
+    el.innerHTML = '<div class="num"></div><input class="name" type="text" aria-label="Nom et prénom(s)" autocomplete="off">' +
+      '<button type="button" class="del" aria-label="Supprimer cette ligne">×</button>' +
+      '<div class="meta"><span class="sx"></span><span class="ep"></span><span class="perf"></span><span>Moy. <span class="pill pn"></span></span><span>Pond. <span class="pill pw"></span></span></div>';
+    el.querySelector('.num').textContent = i + 1;
+    el.querySelector('.name').value = e.name;
+    el.querySelector('.sx').textContent = e.s === 'F' ? 'Fille' : 'Garçon';
+    el.querySelector('.ep').textContent = 'Niv. ' + ROM[e.v || '3'] + ' · ' + clsLabel(e.v, e.c) + ' · ' + epLabel(e);
+    el.querySelector('.perf').textContent = e.p;
+    el.querySelector('.pn').textContent = e.n;
+    el.querySelector('.pw').textContent = e.w;
+    host.appendChild(el);
+  });
+}
+
+$('list').addEventListener('input', function (ev) {
+  var el = ev.target.closest('.row'); if (!el || !ev.target.classList.contains('name')) return;
+  state.list[+el.dataset.i].name = ev.target.value; save();
+});
+$('list').addEventListener('click', function (ev) {
+  if (!ev.target.closest('.del')) return;
+  var el = ev.target.closest('.row'); state.list.splice(+el.dataset.i, 1); save(); renderList(); toast('Ligne supprimée');
+});
+
+document.querySelectorAll('#sexgrp button').forEach(function (b) {
+  b.addEventListener('click', function () { setSex(b.dataset.s); fillEpreuves(); applyEpreuve(); save(); showCurrent(); });
+});
+$('niveau').addEventListener('change', function () {
+  state.niveau = $('niveau').value; fillClasses(); fillEpreuves(); applyEpreuve(); $('perf').value = ''; save(); showCurrent();
+});
+$('classe').addEventListener('change', function () { state.classe = $('classe').value; save(); showCurrent(); });
+$('epreuve').addEventListener('change', function () { state.epreuve = $('epreuve').value; save(); applyEpreuve(); $('perf').value = ''; showCurrent(); });
+$('perf').addEventListener('input', showCurrent);
+$('label').addEventListener('input', function () { state.label = $('label').value; save(); });
+
+$('form').addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  var c = current();
+  if (c.st === 'empty') { toast('Saisissez une performance'); $('perf').focus(); return; }
+  if (c.st === 'bad') { toast('Performance non valide'); $('perf').focus(); return; }
+  var raw = $('perf').value.trim();
+  var disp = curEp().kind === 'min' ? raw : raw.replace('.', ',');
+  state.list.push({ name: fakeName(state.list.length), s: state.sexe, v: state.niveau, c: state.classe, e: state.epreuve, l: lab(curEp(), state.sexe), p: disp, n: c.n, w: c.w });
+  save(); renderList();
+  $('o-n').textContent = c.n; $('o-w').textContent = c.w;
+  var st = $('status'); st.className = 'status good'; st.textContent = 'Ajouté à la liste : n° ' + state.list.length + '.';
+  $('perf').value = ''; $('perf').focus();
+});
+
+function twoTap(btn, label, action) {
+  var armed = false, timer, orig = btn.textContent;
+  btn.addEventListener('click', function () {
+    if (!armed) { armed = true; btn.textContent = label; timer = setTimeout(function () { armed = false; btn.textContent = orig; }, 3000); return; }
+    clearTimeout(timer); armed = false; btn.textContent = orig; action();
+  });
+}
+twoTap($('clearall'), 'Confirmer : tout effacer', function () { state.list = []; save(); renderList(); toast('Liste effacée'); });
+
+function openDlg() {
+  $('dlginfo').textContent = state.list.length + ' ligne' + (state.list.length > 1 ? 's' : '') + (state.label ? ' · ' + state.label : '') + '. Le fichier sera prêt à imprimer.';
+  $('scrim').hidden = false; $('doWord').focus();
+}
+function closeDlg() { $('scrim').hidden = true; }
+$('finish').addEventListener('click', function () { if (state.list.length) openDlg(); });
+$('dlgcancel').addEventListener('click', closeDlg);
+$('scrim').addEventListener('click', function (ev) { if (ev.target === $('scrim')) closeDlg(); });
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('scrim').hidden) closeDlg(); });
+
+var dl = null;
+try { if (window.claude && window.claude.use) window.claude.use('downloads').then(function (d) { dl = d; }, function () {}); } catch (e) {}
+
+function fileName(ext) {
+  var base = 'Liste notes EPS' + (state.label ? ' ' + state.label : '');
+  base = base.replace(/[^0-9A-Za-zÀ-ſ _.-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return base + '.' + ext;
+}
+async function deliver(bytes, name, mime) {
+  if (dl) {
+    try { await dl.save({ filename: name, data: bytes }); toast('Fichier enregistré : ' + name, 3200); closeDlg(); return; }
+    catch (e) {
+      if (e && e.code === 'declined') { toast('Enregistrement annulé'); return; }
+      if (e && e.code === 'host_unavailable') { toast("Ouvrez la page dans un navigateur pour enregistrer le fichier.", 4500); return; }
+    }
+  }
+  try {
+    var url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    toast('Fichier prêt : ' + name, 3200); closeDlg();
+  } catch (e) { toast("L'enregistrement a échoué. Ouvrez la page dans un navigateur.", 4500); }
+}
+$('doWord').addEventListener('click', function () {
+  deliver(docxBytes(state.list, state.label.trim()), fileName('docx'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+});
+$('doPdf').addEventListener('click', function () {
+  deliver(pdfBytes(state.list, state.label.trim()), fileName('pdf'), 'application/pdf');
+});
+
+load();
+setSex(state.sexe);
+$('niveau').value = state.niveau; fillClasses(); fillEpreuves(); $('label').value = state.label || '';
+applyEpreuve(); showCurrent(); renderList();
+</script>
+
+<div class="gate" id="gate">
+  <div class="gcard" role="dialog" aria-modal="true" aria-labelledby="gtitle">
+    <h2 id="gtitle">(HAL) Calculateur EPS</h2>
+    <p id="gmsg">Vérification en cours…</p>
+    <form id="gform" hidden autocomplete="off">
+      <label class="f" for="gcode">Code d'accès
+        <input id="gcode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="N••••••••••">
+      </label>
+      <button class="primary" id="gbtn" type="submit" style="margin-top:.7rem;width:100%">Activer</button>
+    </form>
+    <p class="gerr" id="gerr" role="alert"></p>
+    <button id="gretry" type="button" hidden>Réessayer</button>
+    <button id="gclose" type="button" hidden>Fermer</button>
+    <p class="gcontact">Pour tout besoin ou suggestion, contactez le <b>64 59 09 31</b><br>Concepteur : HIEN A LANDRY</p>
+  </div>
+</div>
+
+<script>
+/*GATE*/
+(function () {
+  var SB_URL = 'https://weiuzyvrvppwhridfiit.supabase.co';
+  var SB_KEY = 'sb_publishable_fGT2X_4YUYmF3KrN3AjUcQ_gf7Bgem3';
+  var did = null;
+  try { did = localStorage.getItem('calc_did'); } catch (e) {}
+  if (!did || did.length < 16) {
+    var a = new Uint8Array(16); (window.crypto || window.msCrypto).getRandomValues(a);
+    did = Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    try { localStorage.setItem('calc_did', did); } catch (e) {}
+  }
+  var g = function (id) { return document.getElementById(id); };
+  var remaining = 0, acc = 0, sinceTick = 0, timer = null, trialOn = false;
+
+  function rpc(fn, args) {
+    return fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST', headers: { 'apikey': SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args)
+    }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  }
+  function setInert(on) {
+    ['main', 'header'].forEach(function (t) {
+      var el = document.querySelector(t); if (!el) return;
+      if (on) el.setAttribute('inert', ''); else el.removeAttribute('inert');
+    });
+  }
+  function lock(title, msg, o) {
+    o = o || {};
+    g('gtitle').textContent = title; g('gmsg').textContent = msg; g('gerr').textContent = '';
+    g('gform').hidden = !o.input; g('gretry').hidden = !o.retry; g('gclose').hidden = !o.close;
+    g('gate').hidden = false; setInert(true);
+    if (o.input) { g('gcode').value = ''; setTimeout(function () { try { g('gcode').focus(); } catch (e) {} }, 50); }
+  }
+  function unlock() { g('gate').hidden = true; setInert(false); }
+  function fmt(s) { s = Math.max(0, s | 0); var m = Math.floor(s / 60), r = s % 60; return m + ' min ' + ('0' + r).slice(-2) + ' s'; }
+  function showTrial() { g('trial').hidden = false; g('trialtime').textContent = fmt(remaining); }
+  function hideTrial() { g('trial').hidden = true; }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } trialOn = false; }
+  function start() {
+    if (timer) return; trialOn = true; acc = 0; sinceTick = 0;
+    timer = setInterval(function () {
+      if (document.visibilityState === 'hidden') return;
+      remaining--; acc++; sinceTick++;
+      if (remaining < 0) remaining = 0;
+      g('trialtime').textContent = fmt(remaining);
+      if (sinceTick >= 30 || remaining <= 0) {
+        var n = Math.min(acc, 60); acc = 0; sinceTick = 0;
+        rpc('calc_tick', { p_device: did, p_seconds: n }).then(apply, function () {
+          if (remaining <= 0) { stop(); hideTrial(); lock("Essai gratuit terminé", "Entrez votre code d'accès pour continuer.", { input: true }); }
+        });
+      }
+    }, 1000);
+  }
+  function apply(r) {
+    if (!r || r.state === 'error' || !r.state) { stop(); hideTrial(); lock('Erreur', 'Une erreur est survenue. Réessayez.', { retry: true }); return; }
+    if (r.state === 'active') { stop(); hideTrial(); unlock(); }
+    else if (r.state === 'trial') { remaining = r.remaining; if (g('gclose').hidden) unlock(); showTrial(); start(); }
+    else if (r.state === 'locked') { stop(); hideTrial(); lock('Essai gratuit terminé', "Entrez votre code d'accès pour continuer.", { input: true }); }
+    else if (r.state === 'expired') { stop(); hideTrial(); lock('Accès expiré', 'Accès expiré, contactez le concepteur pour un nouveau code.', { input: true }); }
+  }
+  function check() {
+    lock('(HAL) Calculateur EPS', 'Vérification en cours…');
+    rpc('calc_status', { p_device: did }).then(function (r) {
+      if (r && r.state === 'trial') { remaining = r.remaining; unlock(); showTrial(); start(); } else apply(r);
+    }, function () {
+      stop(); hideTrial(); lock('Connexion Internet requise', 'Vérifiez votre connexion, puis touchez Réessayer.', { retry: true });
+    });
+  }
+  g('gretry').addEventListener('click', check);
+  g('gclose').addEventListener('click', unlock);
+  g('opengate').addEventListener('click', function () { lock("Entrer un code d'accès", "Saisissez le code reçu pour activer l'application.", { input: true, close: true }); });
+  g('gform').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var code = g('gcode').value.replace(/\s+/g, '').toUpperCase();
+    if (!code) { g('gerr').textContent = 'Saisissez votre code.'; return; }
+    g('gbtn').disabled = true; g('gerr').textContent = '';
+    rpc('calc_activate', { p_device: did, p_code: code }).then(function (r) {
+      g('gbtn').disabled = false;
+      if (r && r.ok) {
+        stop(); hideTrial(); unlock(); toast('Application activée', 3000);
+        rpc('calc_status', { p_device: did }).then(apply, function () {});
+        return;
+      }
+      var m = { invalid: 'Code incorrect. Vérifiez et réessayez.', used: 'Ce code est déjà utilisé sur un autre téléphone.',
+        expired: 'Accès expiré, contactez le concepteur pour un nouveau code.' };
+      g('gerr').textContent = m[r && r.reason] || 'Une erreur est survenue. Réessayez.';
+    }, function () { g('gbtn').disabled = false; g('gerr').textContent = 'Connexion Internet requise. Réessayez.'; });
+  });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && trialOn) { rpc('calc_status', { p_device: did }).then(apply, function () {}); } });
+  check();
+})();
+/*END GATE*/
+</script>
+
+</body>
+</html>
